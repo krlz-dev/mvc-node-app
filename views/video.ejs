@@ -1,0 +1,466 @@
+<% title = video.title + ' - HD-RZKA' %>
+
+<div class="max-w-7xl mx-auto">
+    <!-- Video Player Section -->
+    <div class="card p-6 mb-6">
+        <!-- Video Info Header -->
+        <div class="mb-4 flex items-start gap-4">
+            <% if (video.thumbnail) { %>
+            <img
+                src="<%= video.thumbnail %>"
+                alt="<%= video.title %>"
+                class="w-24 h-36 object-cover rounded-lg border-2 border-gray-700"
+                onerror="this.style.display='none'"
+            >
+            <% } %>
+            <div class="flex-1">
+                <h1 class="text-3xl font-bold text-white mb-2"><%= video.title %></h1>
+                <div class="flex items-center gap-4 text-sm">
+                    <% if (video.rating) { %>
+                    <span class="text-teal-400">⭐ <%= video.rating %></span>
+                    <% } %>
+                    <span class="text-gray-400">
+                        <% if (video.type === 'series') { %>📺 Series<% } else { %>🎬 Movie<% } %>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-<% if (video.type === 'series') { %>4<% } else { %>2<% } %> gap-4 mb-4">
+            <!-- Translator Selection -->
+            <div>
+                <label class="block text-white font-semibold mb-2">Translation</label>
+                <select id="translatorSelect" class="w-full">
+                    <% video.translators.forEach(function(translator) { %>
+                    <option
+                        value="<%= translator.id %>"
+                        <% if (translator.id === video.defaultTranslator) { %>selected<% } %>
+                    >
+                        <% if (translator.is_original) { %>⭐ <% } %><%= translator.name %>
+                    </option>
+                    <% }); %>
+                </select>
+            </div>
+
+            <!-- Season Selection (only for series) -->
+            <% if (video.type === 'series') { %>
+            <div>
+                <label class="block text-white font-semibold mb-2">Season</label>
+                <select id="seasonSelect" class="w-full">
+                    <% video.seasons.forEach(function(season, index) { %>
+                    <option value="<%= season.id %>" <% if (index === 0) { %>selected<% } %>>
+                        <%= season.number %>
+                    </option>
+                    <% }); %>
+                </select>
+            </div>
+
+            <!-- Episode Selection -->
+            <div>
+                <label class="block text-white font-semibold mb-2">Episode</label>
+                <select id="episodeSelect" class="w-full">
+                    <option value="">Loading...</option>
+                </select>
+            </div>
+            <% } %>
+
+            <!-- Quality Selection -->
+            <div>
+                <label class="block text-white font-semibold mb-2">Quality</label>
+                <select id="qualitySelect" class="w-full">
+                    <option value="">Loading...</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Video Player -->
+        <div class="video-container bg-black rounded-lg mb-4">
+            <video
+                id="videoPlayer"
+                class="video-js vjs-default-skin vjs-big-play-centered"
+                controls
+                preload="auto"
+            >
+                <p class="vjs-no-js text-white">
+                    To view this video please enable JavaScript
+                </p>
+            </video>
+        </div>
+    </div>
+</div>
+
+<script>
+// Video data from server
+const videoData = {
+    url: '<%= video.url %>',
+    type: '<%= video.type %>',
+    defaultTranslator: '<%= video.defaultTranslator %>'
+};
+
+let player = null;
+let currentQualities = [];
+let currentQualityIndex = 0;
+let currentSubtitles = [];
+
+// Get URL parameters
+function getUrlParameter(name) {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get(name);
+}
+
+// Initialize Video.js player
+document.addEventListener('DOMContentLoaded', function() {
+    player = videojs('videoPlayer', {
+        controls: true,
+        autoplay: false,
+        preload: 'metadata',
+        fluid: true,
+        responsive: true,
+        aspectRatio: '16:9',
+        fill: false,
+        inactivityTimeout: 2000,
+        controlBar: {
+            remainingTimeDisplay: true,
+            fullscreenToggle: true
+        },
+        html5: {
+            vhs: {
+                overrideNative: true
+            },
+            nativeVideoTracks: false,
+            nativeAudioTracks: false,
+            nativeTextTracks: false
+        }
+    });
+
+    // Detect and adjust aspect ratio when video loads
+    player.on('loadedmetadata', function() {
+        const videoWidth = player.videoWidth();
+        const videoHeight = player.videoHeight();
+
+        if (videoWidth && videoHeight) {
+            const aspectRatio = videoWidth + ':' + videoHeight;
+            player.aspectRatio(aspectRatio);
+            console.log('Video aspect ratio set to:', aspectRatio);
+        }
+    });
+
+    // Handle fullscreen changes
+    player.on('fullscreenchange', function() {
+        if (player.isFullscreen()) {
+            player.options_.inactivityTimeout = 3000;
+            console.log('Fullscreen: Controls will hide after 3s of inactivity');
+        } else {
+            player.options_.inactivityTimeout = 2000;
+            player.userActive(true);
+            console.log('Normal mode: Controls always visible via CSS');
+        }
+    });
+
+    // Keep controls visible in normal mode
+    player.on('userinactive', function() {
+        if (!player.isFullscreen()) {
+            player.userActive(true);
+        }
+    });
+
+    <% if (video.type === 'series') { %>
+    // Load episodes if it's a series
+    const urlSeason = getUrlParameter('season');
+    const urlEpisode = getUrlParameter('episode');
+
+    loadEpisodes().then(() => {
+        if (urlSeason) {
+            const seasonSelect = document.getElementById('seasonSelect');
+            seasonSelect.value = urlSeason;
+
+            loadSeasonEpisodes().then(() => {
+                if (urlEpisode) {
+                    const episodeSelect = document.getElementById('episodeSelect');
+                    episodeSelect.value = urlEpisode;
+                    playVideo();
+                }
+            });
+        }
+    });
+
+    // Event listeners for series
+    document.getElementById('translatorSelect').addEventListener('change', loadEpisodes);
+    document.getElementById('seasonSelect').addEventListener('change', loadSeasonEpisodes);
+    document.getElementById('episodeSelect').addEventListener('change', function() {
+        if (this.value) {
+            playVideo();
+        }
+    });
+    <% } else { %>
+    // For movies, auto-load immediately
+    playVideo();
+    <% } %>
+});
+
+<% if (video.type === 'series') { %>
+// Load initial episodes
+async function loadEpisodes() {
+    const translatorId = document.getElementById('translatorSelect').value;
+    const episodeSelect = document.getElementById('episodeSelect');
+
+    episodeSelect.innerHTML = '<option value="">Loading...</option>';
+
+    try {
+        const response = await fetch('/api/episodes', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                video_url: videoData.url,
+                translator_id: translatorId
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            episodeSelect.innerHTML = data.episodes.map((ep, index) =>
+                `<option value="${ep.id}" ${index === 0 ? 'selected' : ''}>${ep.number}</option>`
+            ).join('');
+
+            const urlEpisode = getUrlParameter('episode');
+            if (data.episodes.length > 0 && !urlEpisode) {
+                playVideo();
+            }
+        } else {
+            episodeSelect.innerHTML = '<option value="">Error loading</option>';
+            console.error('Failed to load episodes:', data.error);
+        }
+    } catch (error) {
+        console.error('Error loading episodes:', error);
+        episodeSelect.innerHTML = '<option value="">Error loading</option>';
+    }
+}
+
+// Load episodes for specific season
+async function loadSeasonEpisodes() {
+    const translatorId = document.getElementById('translatorSelect').value;
+    const seasonId = document.getElementById('seasonSelect').value;
+    const episodeSelect = document.getElementById('episodeSelect');
+
+    episodeSelect.innerHTML = '<option value="">Loading...</option>';
+
+    try {
+        const response = await fetch('/api/season_episodes', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                video_url: videoData.url,
+                season_id: seasonId,
+                translator_id: translatorId
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            episodeSelect.innerHTML = data.episodes.map((ep, index) =>
+                `<option value="${ep.id}" ${index === 0 ? 'selected' : ''}>${ep.number}</option>`
+            ).join('');
+
+            const urlEpisode = getUrlParameter('episode');
+            if (data.episodes.length > 0 && !urlEpisode) {
+                playVideo();
+            }
+        } else {
+            episodeSelect.innerHTML = '<option value="">Error loading</option>';
+            console.error('Failed to load episodes:', data.error);
+        }
+    } catch (error) {
+        console.error('Error loading season episodes:', error);
+        episodeSelect.innerHTML = '<option value="">Error loading</option>';
+    }
+}
+<% } %>
+
+// Play video
+async function playVideo() {
+    const translatorId = document.getElementById('translatorSelect').value;
+
+    <% if (video.type === 'series') { %>
+    const seasonId = document.getElementById('seasonSelect').value;
+    const episodeId = document.getElementById('episodeSelect').value;
+
+    if (!episodeId || episodeId === '') {
+        return;
+    }
+    <% } else { %>
+    const seasonId = '';
+    const episodeId = '';
+    <% } %>
+
+    player.addClass('vjs-waiting');
+
+    try {
+        const response = await fetch('/api/stream', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                video_url: videoData.url,
+                translator_id: translatorId,
+                season_id: seasonId,
+                episode_id: episodeId
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success && data.qualities && data.qualities.length > 0) {
+            currentQualities = data.qualities;
+            currentQualityIndex = 0;
+            currentSubtitles = data.subtitles || [];
+
+            displayQualitySelector();
+            loadQuality(0);
+        } else {
+            player.removeClass('vjs-waiting');
+            console.error('Failed to get stream:', data.error || 'No quality options found');
+        }
+    } catch (error) {
+        console.error('Error getting stream:', error);
+        player.removeClass('vjs-waiting');
+    }
+}
+
+// Display quality selector dropdown
+function displayQualitySelector() {
+    console.log('Setting up quality selector with', currentQualities.length, 'options');
+
+    const qualitySelect = document.getElementById('qualitySelect');
+
+    qualitySelect.innerHTML = currentQualities.map((quality, index) =>
+        `<option value="${index}" ${index === currentQualityIndex ? 'selected' : ''}>${quality.quality}</option>`
+    ).join('');
+
+    qualitySelect.addEventListener('change', function() {
+        const index = parseInt(this.value);
+        console.log('Quality changed to:', index, currentQualities[index].quality);
+        loadQuality(index);
+    });
+
+    console.log('Quality selector ready');
+}
+
+// Load specific quality
+function loadQuality(index) {
+    if (index < 0 || index >= currentQualities.length) return;
+
+    currentQualityIndex = index;
+    const quality = currentQualities[index];
+
+    console.log('Loading quality:', quality.quality, quality.url);
+
+    const isHLS = quality.url.includes('.m3u8');
+    const mimeType = isHLS ? 'application/x-mpegURL' : 'video/mp4';
+
+    console.log('MIME type:', mimeType);
+
+    // Remove existing text tracks
+    const existingTracks = player.remoteTextTracks();
+    for (let i = existingTracks.length - 1; i >= 0; i--) {
+        player.removeRemoteTextTrack(existingTracks[i]);
+    }
+
+    // Update player source
+    player.src({
+        src: quality.url,
+        type: mimeType
+    });
+
+    // Add subtitle tracks if available
+    if (currentSubtitles && currentSubtitles.length > 0) {
+        console.log('Adding', currentSubtitles.length, 'subtitle tracks');
+        currentSubtitles.forEach((subtitle, idx) => {
+            player.addRemoteTextTrack({
+                kind: 'subtitles',
+                src: subtitle.url,
+                srclang: subtitle.code,
+                label: subtitle.label,
+                default: idx === 0
+            }, false);
+        });
+    }
+
+    // Remove loading spinner when ready
+    player.one('loadeddata', function() {
+        player.removeClass('vjs-waiting');
+    });
+
+    player.one('canplay', function() {
+        player.removeClass('vjs-waiting');
+    });
+
+    // Auto-play
+    player.play().catch(err => {
+        console.warn('Autoplay prevented:', err);
+        player.removeClass('vjs-waiting');
+    });
+
+    // Update quality dropdown selection
+    const qualitySelect = document.getElementById('qualitySelect');
+    if (qualitySelect) {
+        qualitySelect.value = index;
+    }
+
+    console.log('Quality loaded:', currentQualities[index].quality);
+}
+
+// Save to recently watched
+function saveCurrentVideo() {
+    if (typeof saveToRecentlyWatched !== 'function') {
+        console.error('saveToRecentlyWatched function not found');
+        return;
+    }
+
+    const videoInfo = {
+        url: videoData.url,
+        title: '<%= video.title %>',
+        thumbnail: '<%= video.thumbnail || "" %>',
+        type: '<%= video.type %>',
+        timestamp: new Date().toISOString()
+    };
+
+    <% if (video.type === 'series') { %>
+    const seasonSelect = document.getElementById('seasonSelect');
+    const episodeSelect = document.getElementById('episodeSelect');
+
+    if (seasonSelect && episodeSelect && episodeSelect.value) {
+        const seasonText = seasonSelect.options[seasonSelect.selectedIndex].text;
+        const episodeText = episodeSelect.options[episodeSelect.selectedIndex].text;
+        videoInfo.episodeInfo = `${seasonText} - ${episodeText}`;
+        videoInfo.seasonId = seasonSelect.value;
+        videoInfo.episodeId = episodeSelect.value;
+    }
+    <% } %>
+
+    saveToRecentlyWatched(videoInfo);
+    console.log('Saved to recently watched:', videoInfo);
+}
+
+// Save when video starts playing
+if (player) {
+    player.one('play', function() {
+        saveCurrentVideo();
+    });
+}
+
+// Save initially when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    saveCurrentVideo();
+});
+
+<% if (video.type === 'series') { %>
+// Update recently watched when episode changes
+document.getElementById('episodeSelect').addEventListener('change', function() {
+    if (this.value) {
+        setTimeout(saveCurrentVideo, 500);
+    }
+});
+<% } %>
+</script>

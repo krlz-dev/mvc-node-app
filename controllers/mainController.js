@@ -1,0 +1,150 @@
+/**
+ * Main Controller
+ * Handles home page and search functionality
+ */
+
+const axios = require('axios');
+const cheerio = require('cheerio');
+const { SearchResult, extractVideoId } = require('../models');
+
+const BASE_URL = process.env.BASE_URL || 'https://rezka.ag';
+
+/**
+ * Display home page with recently added content
+ */
+exports.index = async (req, res) => {
+  try {
+    console.log('[HOME] Fetching recently added content from homepage');
+
+    const response = await axios.get(BASE_URL, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      timeout: 10000
+    });
+
+    const $ = cheerio.load(response.data);
+    const results = [];
+
+    // Get video items from homepage
+    $('.b-content__inline_item').slice(0, 24).each((index, element) => {
+      try {
+        const linkElem = $(element).find('.b-content__inline_item-link a');
+        if (!linkElem.length) return;
+
+        let url = linkElem.attr('href');
+        // Convert relative URLs to absolute
+        if (url && url.startsWith('/')) {
+          url = BASE_URL + url;
+        }
+
+        const title = linkElem.text().trim();
+
+        // Get additional info
+        const infoElem = $(element).find('.b-content__inline_item-link div');
+        const info = infoElem.text().trim() || '';
+
+        // Get poster image
+        const coverElem = $(element).find('.b-content__inline_item-cover img');
+        const poster = coverElem.attr('src') || '';
+
+        // Extract video ID
+        const videoId = extractVideoId(url);
+
+        results.push(new SearchResult({
+          id: videoId,
+          title: title,
+          url: url,
+          poster: poster,
+          year: '',
+          country: '',
+          genre: '',
+          info: info
+        }));
+      } catch (error) {
+        console.error(`[ERROR] Parsing item: ${error.message}`);
+      }
+    });
+
+    console.log(`[HOME] Found ${results.length} recently added items`);
+    res.render('index', { results, isHomepage: true });
+  } catch (error) {
+    console.error(`[ERROR] Fetching homepage: ${error.message}`);
+    res.render('index', { error: 'Failed to load homepage' });
+  }
+};
+
+/**
+ * Search for videos
+ */
+exports.search = async (req, res) => {
+  const query = req.query.q || '';
+
+  if (!query) {
+    return res.render('index', { error: 'Please enter a search query' });
+  }
+
+  try {
+    console.log(`[SEARCH] Query: ${query}`);
+
+    const searchUrl = `${BASE_URL}/search/?do=search&subaction=search&q=${encodeURIComponent(query)}`;
+    console.log(`[SEARCH] ${searchUrl}`);
+
+    const response = await axios.get(searchUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      timeout: 10000
+    });
+
+    const $ = cheerio.load(response.data);
+    const results = [];
+
+    $('.b-content__inline_item').each((index, element) => {
+      try {
+        const linkElem = $(element).find('.b-content__inline_item-link a');
+        if (!linkElem.length) return;
+
+        const url = linkElem.attr('href');
+        const title = linkElem.text().trim();
+
+        // Get additional info
+        const infoElem = $(element).find('.b-content__inline_item-link div');
+        const info = infoElem.text().trim() || '';
+
+        // Get poster image
+        const coverElem = $(element).find('.b-content__inline_item-cover img');
+        const poster = coverElem.attr('src') || '';
+
+        // Extract video ID
+        const videoId = extractVideoId(url);
+
+        results.push(new SearchResult({
+          id: videoId,
+          title: title,
+          url: url,
+          poster: poster,
+          year: '',
+          country: '',
+          genre: '',
+          info: info
+        }));
+      } catch (error) {
+        console.error(`[ERROR] Parsing item: ${error.message}`);
+      }
+    });
+
+    console.log(`[SEARCH] Found ${results.length} results`);
+    res.render('index', { query, results });
+  } catch (error) {
+    console.error(`[ERROR] Search failed: ${error.message}`);
+    res.render('index', { error: `Search error: ${error.message}` });
+  }
+};
+
+/**
+ * Health check endpoint
+ */
+exports.health = (req, res) => {
+  res.json({ status: 'ok', service: 'HDRezka MVC Node App' });
+};

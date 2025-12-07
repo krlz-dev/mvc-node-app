@@ -1,0 +1,61 @@
+<!-- Error message -->
+<% if (typeof error !== 'undefined' && error) { %>
+<div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded mb-6">
+    <%= error %>
+</div>
+<% } %>
+
+<!-- Results Section -->
+<% if (typeof results !== 'undefined' && results && results.length > 0) { %>
+<div class="max-w-7xl mx-auto">
+    <h2 class="text-2xl font-bold text-white mb-6">
+        <% if (typeof isHomepage !== 'undefined' && isHomepage) { %>
+        Recently Added
+        <% } else { %>
+        Found <%= results.length %> result<%= results.length !== 1 ? 's' : '' %>
+        <% } %>
+    </h2>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <% results.forEach(function(result) { %>
+        <a href="/watch?url=<%= encodeURIComponent(result.url) %>&title=<%= encodeURIComponent(result.title) %>" class="card p-4 block">
+            <!-- Poster -->
+            <div class="aspect-[2/3] bg-gray-800 rounded-lg mb-3 overflow-hidden">
+                <% if (result.poster) { %>
+                <img
+                    src="<%= result.poster %>"
+                    alt="<%= result.title %>"
+                    class="w-full h-full object-cover"
+                    onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'flex items-center justify-center h-full\'><span class=\'text-gray-600 text-4xl\'>🎬</span></div>'"
+                >
+                <% } else { %>
+                <div class="flex items-center justify-center h-full">
+                    <span class="text-gray-600 text-4xl">🎬</span>
+                </div>
+                <% } %>
+            </div>
+
+            <!-- Title -->
+            <h3 class="text-white font-semibold text-sm mb-1 line-clamp-2">
+                <%= result.title %>
+            </h3>
+
+            <!-- Info -->
+            <% if (result.info) { %>
+            <p class="text-gray-400 text-xs"><%= result.info %></p>
+            <% } %>
+        </a>
+        <% }); %>
+    </div>
+</div>
+<% } else if (typeof query !== 'undefined' && query) { %>
+<div class="text-center py-12">
+    <p class="text-gray-400 text-lg">No results found for "<%= query %>"</p>
+</div>
+<% } else { %>
+<div class="text-center py-20">
+    <div class="text-6xl mb-4">🎬</div>
+    <h1 class="text-3xl font-bold text-white mb-3">Welcome to HD-RZKA</h1>
+    <p class="text-gray-400 text-lg">Search for movies and series using the search bar above</p>
+</div>
+<% } %>
