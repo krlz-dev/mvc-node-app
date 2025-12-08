@@ -15,12 +15,17 @@ const BASE_URL = process.env.BASE_URL || 'https://rezka.ag';
 exports.index = async (req, res) => {
   try {
     console.log('[HOME] Fetching recently added content from homepage');
+    console.log('[HOME] BASE_URL:', BASE_URL);
 
     const response = await axios.get(BASE_URL, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'gzip, deflate, br'
       },
-      timeout: 10000
+      timeout: 15000,
+      maxRedirects: 5
     });
 
     const $ = cheerio.load(response.data);
@@ -70,7 +75,10 @@ exports.index = async (req, res) => {
     res.render('index', { results, isHomepage: true });
   } catch (error) {
     console.error(`[ERROR] Fetching homepage: ${error.message}`);
-    res.render('index', { error: 'Failed to load homepage' });
+    console.error(`[ERROR] Error stack:`, error.stack);
+    console.error(`[ERROR] Error code:`, error.code);
+    console.error(`[ERROR] Response status:`, error.response?.status);
+    res.render('index', { error: `Failed to load homepage: ${error.message}` });
   }
 };
 
@@ -92,9 +100,13 @@ exports.search = async (req, res) => {
 
     const response = await axios.get(searchUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'gzip, deflate, br'
       },
-      timeout: 10000
+      timeout: 15000,
+      maxRedirects: 5
     });
 
     const $ = cheerio.load(response.data);
