@@ -122,6 +122,16 @@ function getUrlParameter(name) {
     return urlParams.get(name);
 }
 
+// Quality preference storage
+function getPreferredQuality() {
+    return localStorage.getItem('preferredQuality') || null;
+}
+
+function savePreferredQuality(quality) {
+    localStorage.setItem('preferredQuality', quality);
+    console.log('[QUALITY PREF] Saved preferred quality:', quality);
+}
+
 // Initialize Video.js player
 document.addEventListener('DOMContentLoaded', function() {
     player = videojs('videoPlayer', {
@@ -471,11 +481,25 @@ async function playVideo() {
 
         if (data.success && data.qualities && data.qualities.length > 0) {
             currentQualities = data.qualities;
-            currentQualityIndex = 0;
             currentSubtitles = data.subtitles || [];
 
+            // Try to find preferred quality
+            const preferredQuality = getPreferredQuality();
+            let selectedIndex = 0;
+
+            if (preferredQuality) {
+                const preferredIndex = currentQualities.findIndex(q => q.quality === preferredQuality);
+                if (preferredIndex !== -1) {
+                    selectedIndex = preferredIndex;
+                    console.log('[QUALITY PREF] Found preferred quality:', preferredQuality);
+                } else {
+                    console.log('[QUALITY PREF] Preferred quality not available, using default');
+                }
+            }
+
+            currentQualityIndex = selectedIndex;
             displayQualitySelector();
-            loadQuality(0);
+            loadQuality(selectedIndex);
         } else {
             player.removeClass('vjs-waiting');
             console.error('Failed to get stream:', data.error || 'No quality options found');
@@ -498,7 +522,12 @@ function displayQualitySelector() {
 
     qualitySelect.addEventListener('change', function() {
         const index = parseInt(this.value);
-        console.log('Quality changed to:', index, currentQualities[index].quality);
+        const selectedQuality = currentQualities[index];
+        console.log('Quality changed to:', index, selectedQuality.quality);
+
+        // Save user preference
+        savePreferredQuality(selectedQuality.quality);
+
         loadQuality(index);
     });
 
