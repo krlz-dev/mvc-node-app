@@ -112,6 +112,9 @@ let player = null;
 let currentQualities = [];
 let currentQualityIndex = 0;
 let currentSubtitles = [];
+let retryAttempt = 0;
+let retryTimeout = null;
+let lastPlaybackPosition = 0;
 
 // Get URL parameters
 function getUrlParameter(name) {
@@ -124,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function() {
     player = videojs('videoPlayer', {
         controls: true,
         autoplay: false,
-        preload: 'metadata',
+        preload: 'auto',  // Changed from 'metadata' to 'auto' for better buffering
         fluid: true,
         responsive: true,
         aspectRatio: '16:9',
@@ -136,7 +139,10 @@ document.addEventListener('DOMContentLoaded', function() {
         },
         html5: {
             vhs: {
-                overrideNative: true
+                overrideNative: true,
+                enableLowInitialPlaylist: false,
+                smoothQualityChange: true,
+                handlePartialData: true
             },
             nativeVideoTracks: false,
             nativeAudioTracks: false,
@@ -174,6 +180,51 @@ document.addEventListener('DOMContentLoaded', function() {
             player.userActive(true);
         }
     });
+
+    // Track playback position for resume after retry
+    player.on('timeupdate', function() {
+        if (!player.seeking() && !isNaN(player.currentTime())) {
+            lastPlaybackPosition = player.currentTime();
+        }
+    });
+
+    // Handle network errors with automatic retry
+    player.on('error', function() {
+        const error = player.error();
+        if (!error) return;
+
+        console.error('[VIDEO ERROR]', error.code, error.message);
+
+        // Network errors (codes 2, 4) should auto-retry
+        if (error.code === 2 || error.code === 4 || error.message.includes('network')) {
+            retryAttempt++;
+            const retryDelay = Math.min(3000 * retryAttempt, 15000); // Max 15 seconds
+
+            console.log(`[AUTO-RETRY] Attempt ${retryAttempt}, retrying in ${retryDelay}ms...`);
+
+            // Show retry message to user
+            showRetryMessage(retryAttempt, retryDelay);
+
+            // Clear any existing retry timeout
+            if (retryTimeout) clearTimeout(retryTimeout);
+
+            // Retry after delay
+            retryTimeout = setTimeout(() => {
+                console.log('[AUTO-RETRY] Reloading video...');
+                reloadVideoWithRetry();
+            }, retryDelay);
+        }
+    });
+
+    // Reset retry counter on successful playback
+    player.on('playing', function() {
+        if (retryAttempt > 0) {
+            console.log('[AUTO-RETRY] Playback resumed successfully');
+            retryAttempt = 0;
+            hideRetryMessage();
+        }
+    });
+})
 
     <% if (video.type === 'series') { %>
     // Load episodes if it's a series
@@ -294,10 +345,75 @@ async function loadSeasonEpisodes() {
 }
 <% } %>
 
-// Refresh/Reload video with fresh token
+// Show retry message overlay
+function showRetryMessage(attempt, delayMs) {
+    hideRetryMessage(); // Remove existing message if any
+
+    const overlay = document.createElement('div');
+    overlay.id = 'retryOverlay';
+    overlay.className = 'fixed top-4 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-900/90 border border-yellow-600 text-yellow-100 px-6 py-3 rounded-lg shadow-lg';
+    overlay.innerHTML = `
+        <div class="flex items-center gap-3">
+            <svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <div>
+                <div class="font-semibold">Network error detected</div>
+                <div class="text-sm">Auto-retrying (Attempt ${attempt}) in ${(delayMs/1000).toFixed(1)}s...</div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+
+// Hide retry message overlay
+function hideRetryMessage() {
+    const overlay = document.getElementById('retryOverlay');
+    if (overlay) overlay.remove();
+}
+
+// Reload video with retry (resumes from last position)
+async function reloadVideoWithRetry() {
+    try {
+        // Clear the error
+        player.error(null);
+
+        // Save current time
+        const resumeTime = lastPlaybackPosition;
+
+        // Reload stream with fresh token
+        await playVideo();
+
+        // Resume from last position
+        if (resumeTime > 0) {
+            player.one('loadedmetadata', function() {
+                console.log(`[AUTO-RETRY] Resuming from ${resumeTime.toFixed(1)}s`);
+                player.currentTime(resumeTime);
+                player.play();
+            });
+        }
+    } catch (error) {
+        console.error('[AUTO-RETRY] Failed to reload:', error);
+        // Error handler will trigger another retry automatically
+    }
+}
+
+// Refresh/Reload video with fresh token (manual button)
 function refreshVideo() {
-    console.log('Refreshing video with fresh token...');
+    console.log('Manual refresh: Fetching fresh token...');
     const refreshBtn = document.getElementById('refreshBtn');
+
+    // Clear any pending auto-retry
+    if (retryTimeout) {
+        clearTimeout(retryTimeout);
+        retryTimeout = null;
+    }
+    retryAttempt = 0;
+    hideRetryMessage();
+
+    // Clear any player errors
+    if (player) player.error(null);
 
     // Show loading state
     refreshBtn.disabled = true;
