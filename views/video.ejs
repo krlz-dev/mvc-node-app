@@ -17,10 +17,10 @@
                 <h1 class="text-3xl font-bold text-white mb-2"><%= video.title %></h1>
                 <div class="flex items-center gap-4 text-sm">
                     <% if (video.rating) { %>
-                    <span class="text-teal-400">⭐ <%= video.rating %></span>
+                    <span class="text-teal-400 flex items-center gap-1"><i data-lucide="star" class="w-4 h-4 fill-teal-400"></i> <%= video.rating %></span>
                     <% } %>
-                    <span class="text-gray-400">
-                        <% if (video.type === 'series') { %>📺 Series<% } else { %>🎬 Movie<% } %>
+                    <span class="text-gray-400 flex items-center gap-1">
+                        <% if (video.type === 'series') { %><i data-lucide="tv" class="w-4 h-4"></i> Series<% } else { %><i data-lucide="film" class="w-4 h-4"></i> Movie<% } %>
                     </span>
                 </div>
             </div>
