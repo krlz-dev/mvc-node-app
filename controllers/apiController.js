@@ -183,6 +183,7 @@ exports.getStream = async (req, res) => {
     }
 
     console.log(`[SUCCESS] Found ${qualities.length} quality options`);
+    console.log(`[URLS] Qualities:`, qualities.map(q => `${q.quality}: ${q.url.substring(0, 80)}...`));
 
     const qualityField = qualities.map(opt =>
       `[${opt.quality}]${opt.url}`
