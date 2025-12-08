@@ -1,3 +1,117 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Custom Styles */
+body {
+    background: #000000;
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.card {
+    background: #0a0a0a;
+    border: 1px solid #1a1a1a;
+    border-radius: 12px;
+    transition: all 0.3s ease;
+}
+
+.card:hover {
+    border-color: #14b8a6;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(20, 184, 166, 0.1);
+}
+
+.btn-teal {
+    background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-teal:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+}
+
+select, input {
+    background: #000000;
+    border: 1px solid #1a1a1a;
+    color: white !important;
+    padding: 0.5rem;
+    border-radius: 6px;
+}
+
+select option {
+    background: #000000;
+    color: white !important;
+}
+
+select:focus, input:focus {
+    outline: none;
+    border-color: #14b8a6;
+}
+
+.video-js {
+    width: 100% !important;
+}
+
+/* Video player container - maintains aspect ratio of actual video */
+.video-container {
+    width: 100%;
+    position: relative;
+}
+
+/* Ensure video player fills container and maintains aspect ratio */
+.vjs-fluid,
+.vjs-16-9,
+.vjs-4-3 {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 0;
+    padding-top: 56.25%; /* Default 16:9 ratio */
+}
+
+.vjs-fluid:not(.vjs-audio-only-mode) {
+    padding-top: 56.25%; /* 16:9 aspect ratio */
+}
+
+/* Force controls to ALWAYS show in non-fullscreen mode ONLY */
+.video-js:not(.vjs-fullscreen) .vjs-control-bar {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* In fullscreen, allow normal Video.js behavior (hide after timeout) */
+.video-js.vjs-fullscreen .vjs-control-bar {
+    display: flex;
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Make sure user-inactive state still allows hiding in fullscreen */
+.video-js.vjs-fullscreen.vjs-user-inactive .vjs-control-bar {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.btn-teal:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* Hide play button when video is loading */
+.video-js.vjs-waiting .vjs-big-play-button {
+    display: none;
+}
