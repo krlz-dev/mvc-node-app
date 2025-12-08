@@ -1,8 +1,9 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-/* Custom Styles */
+@source "../views";
+
+@layer base {
+  /* Custom Styles */
 body {
     background: #000000;
     font-family: system-ui, -apple-system, sans-serif;
@@ -114,4 +115,5 @@ select:focus, input:focus {
 /* Hide play button when video is loading */
 .video-js.vjs-waiting .vjs-big-play-button {
     display: none;
+}
 }
