@@ -164,8 +164,12 @@ exports.getStream = async (req, res) => {
     const qualities = [];
     for (const [quality, urls] of Object.entries(stream.videos)) {
       if (urls && urls.length > 0) {
+        // Prefer MP4 over HLS since CDN returns 404 for .m3u8 files
+        const mp4Url = urls.find(url => url.endsWith('.mp4'));
+        const selectedUrl = mp4Url || urls[0];
+
         // Proxy the URL through our server to avoid IP mismatch issues
-        const proxyUrl = `/api/proxy?url=${encodeURIComponent(urls[0])}`;
+        const proxyUrl = `/api/proxy?url=${encodeURIComponent(selectedUrl)}`;
         qualities.push({
           quality: quality,
           url: proxyUrl
