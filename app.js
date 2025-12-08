@@ -18,11 +18,18 @@ const app = express();
 app.use(cors(config.cors));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
+
+// Adjust paths for serverless deployment
+// In Netlify Functions, __dirname is /var/task/netlify/functions
+// We need to go up to /var/task where views and public are located
+const isServerless = __dirname.includes('netlify/functions') || process.env.LAMBDA_TASK_ROOT;
+const baseDir = isServerless ? path.join(__dirname, '../../') : __dirname;
+
+app.use(express.static(path.join(baseDir, 'public')));
 
 // View engine setup
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.set('views', path.join(baseDir, 'views'));
 
 // Make layout middleware for EJS
 const expressLayouts = require('express-ejs-layouts');
