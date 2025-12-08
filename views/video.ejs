@@ -181,7 +181,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     episodeSelect.value = urlEpisode;
                     playVideo();
                 }
+                // Save after episodes are loaded
+                saveCurrentVideo();
             });
+        } else {
+            // Save after first season episodes are loaded
+            saveCurrentVideo();
         }
     });
 
@@ -450,17 +455,17 @@ if (player) {
     });
 }
 
-// Save initially when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    saveCurrentVideo();
-});
-
 <% if (video.type === 'series') { %>
 // Update recently watched when episode changes
 document.getElementById('episodeSelect').addEventListener('change', function() {
     if (this.value) {
         setTimeout(saveCurrentVideo, 500);
     }
+});
+<% } else { %>
+// For movies, save immediately on page load
+document.addEventListener('DOMContentLoaded', function() {
+    saveCurrentVideo();
 });
 <% } %>
 </script>
