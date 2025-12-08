@@ -176,6 +176,29 @@ fly auth login
 fly deploy
 ```
 
+### Automatic Deployment with GitHub Actions 🚀
+
+This repository includes GitHub Actions for automatic deployment on every push to `main`:
+
+1. **Get your Fly.io API token:**
+   ```bash
+   fly auth token
+   ```
+
+2. **Add it as a GitHub secret:**
+   - Go to your GitHub repository → Settings → Secrets and variables → Actions
+   - Click "New repository secret"
+   - Name: `FLY_API_TOKEN`
+   - Value: paste your token from step 1
+   - Click "Add secret"
+
+3. **Push to main branch:**
+   ```bash
+   git push origin main
+   ```
+
+   GitHub Actions will automatically deploy to Fly.io! 🎉
+
 See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment guide and platform comparison.
 
 ## Implementation Notes
