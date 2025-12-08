@@ -7,20 +7,26 @@
     "start": "node app.js",
     "dev": "nodemon app.js"
   },
-  "keywords": ["mvc", "video", "player", "express"],
+  "keywords": [
+    "mvc",
+    "video",
+    "player",
+    "express"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "express": "^4.18.2",
-    "ejs": "^3.1.9",
-    "express-ejs-layouts": "^2.5.1",
     "axios": "^1.6.2",
     "cheerio": "^1.0.0-rc.12",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "express-ejs-layouts": "^2.5.1",
     "serverless-http": "^3.2.0"
   },
   "devDependencies": {
+    "@flydotio/dockerfile": "^0.7.10",
     "nodemon": "^3.0.2"
   }
 }
