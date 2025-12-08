@@ -4,6 +4,7 @@
  */
 
 const { HdRezkaApi, TVSeries } = require('../lib/HdRezkaApi');
+const axios = require('axios');
 
 /**
  * Get episodes for a series (first season by default)
@@ -159,13 +160,15 @@ exports.getStream = async (req, res) => {
       );
     }
 
-    // Format quality options
+    // Format quality options with proxy URLs
     const qualities = [];
     for (const [quality, urls] of Object.entries(stream.videos)) {
       if (urls && urls.length > 0) {
+        // Proxy the URL through our server to avoid IP mismatch issues
+        const proxyUrl = `/api/proxy?url=${encodeURIComponent(urls[0])}`;
         qualities.push({
           quality: quality,
-          url: urls[0]
+          url: proxyUrl
         });
       }
     }
@@ -183,7 +186,7 @@ exports.getStream = async (req, res) => {
     }
 
     console.log(`[SUCCESS] Found ${qualities.length} quality options`);
-    console.log(`[URLS] Qualities:`, qualities.map(q => `${q.quality}: ${q.url.substring(0, 80)}...`));
+    console.log(`[URLS] Qualities (proxied):`, qualities.map(q => `${q.quality}: ${q.url.substring(0, 60)}...`));
 
     const qualityField = qualities.map(opt =>
       `[${opt.quality}]${opt.url}`
@@ -206,5 +209,56 @@ exports.getStream = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+/**
+ * Proxy video stream to avoid IP mismatch issues
+ * The CDN tokens are tied to the server IP, so we proxy through our server
+ */
+exports.proxyStream = async (req, res) => {
+  try {
+    const { url } = req.query;
+
+    if (!url) {
+      return res.status(400).json({ error: 'url parameter required' });
+    }
+
+    console.log(`[PROXY] Streaming video from: ${url.substring(0, 80)}...`);
+
+    // Stream the video from CDN through our server
+    const response = await axios({
+      method: 'get',
+      url: url,
+      responseType: 'stream',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/81.0.4044.138 Safari/537.36',
+        'Range': req.headers.range || ''
+      }
+    });
+
+    // Forward relevant headers
+    res.set({
+      'Content-Type': response.headers['content-type'] || 'video/mp4',
+      'Content-Length': response.headers['content-length'],
+      'Accept-Ranges': response.headers['accept-ranges'] || 'bytes',
+      'Content-Range': response.headers['content-range']
+    });
+
+    // Set status code (206 for partial content if range request)
+    res.status(response.status);
+
+    // Pipe the video stream to the client
+    response.data.pipe(res);
+
+    console.log(`[PROXY] Streaming started successfully`);
+  } catch (error) {
+    console.error(`[PROXY ERROR] ${error.message}`);
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
   }
 };

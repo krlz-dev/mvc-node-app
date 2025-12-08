@@ -21,5 +21,6 @@ router.get('/watch', videoController.watch);
 router.post('/api/episodes', apiController.getEpisodes);
 router.post('/api/season_episodes', apiController.getSeasonEpisodes);
 router.post('/api/stream', apiController.getStream);
+router.get('/api/proxy', apiController.proxyStream);
 
 module.exports = router;
