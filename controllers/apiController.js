@@ -3,9 +3,7 @@
  * Handles API endpoints for AJAX requests
  */
 
-const axios = require('axios');
-
-const BASE_URL = process.env.BASE_URL || 'https://rezka.ag';
+const { HdRezkaApi, TVSeries } = require('../lib/HdRezkaApi');
 
 /**
  * Get episodes for a series (first season by default)
@@ -20,23 +18,39 @@ exports.getEpisodes = async (req, res) => {
 
     console.log(`[EPISODES] Getting episodes for: ${video_url}`);
 
-    // Placeholder response - integrate with actual API here
-    // For now, return mock data structure
-    const mockSeasons = [
-      { id: '1', number: 'Season 1' },
-      { id: '2', number: 'Season 2' }
-    ];
+    // Initialize HdRezkaApi
+    const rezka = new HdRezkaApi(video_url);
 
-    const mockEpisodes = [
-      { id: '1', number: 'Episode 1' },
-      { id: '2', number: 'Episode 2' },
-      { id: '3', number: 'Episode 3' }
-    ];
+    const type = await rezka.getType();
+    if (!(type instanceof TVSeries)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Not a series'
+      });
+    }
+
+    // Get episodes info
+    const episodesInfo = await rezka.getEpisodesInfo();
+
+    // Format seasons
+    const seasons = episodesInfo.map(s => ({
+      id: String(s.season),
+      number: `Season ${s.season}`
+    }));
+
+    // Get first season episodes
+    const firstSeason = episodesInfo[0];
+    const episodes = firstSeason ? firstSeason.episodes.map(e => ({
+      id: String(e.episode),
+      number: `Episode ${e.episode}`
+    })) : [];
+
+    console.log(`[SUCCESS] Found ${seasons.length} seasons, ${episodes.length} episodes in season 1`);
 
     res.json({
       success: true,
-      seasons: mockSeasons,
-      episodes: mockEpisodes
+      seasons: seasons,
+      episodes: episodes
     });
   } catch (error) {
     console.error(`[API ERROR] Getting episodes: ${error.message}`);
@@ -60,20 +74,38 @@ exports.getSeasonEpisodes = async (req, res) => {
 
     console.log(`[SEASON_EPISODES] Getting episodes for season ${season_id}`);
 
-    // Placeholder response
-    const mockEpisodes = [];
-    const episodeCount = parseInt(season_id) === 1 ? 10 : 8;
+    // Initialize HdRezkaApi
+    const rezka = new HdRezkaApi(video_url);
 
-    for (let i = 1; i <= episodeCount; i++) {
-      mockEpisodes.push({
-        id: String(i),
-        number: `Episode ${i}`
+    const type = await rezka.getType();
+    if (!(type instanceof TVSeries)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Not a series'
       });
     }
 
+    // Get episodes info
+    const episodesInfo = await rezka.getEpisodesInfo();
+    const seasonData = episodesInfo.find(s => s.season === parseInt(season_id));
+
+    if (!seasonData) {
+      return res.status(404).json({
+        success: false,
+        error: `Season ${season_id} not found`
+      });
+    }
+
+    const episodes = seasonData.episodes.map(e => ({
+      id: String(e.episode),
+      number: `Episode ${e.episode}`
+    }));
+
+    console.log(`[SUCCESS] Found ${episodes.length} episodes in season ${season_id}`);
+
     res.json({
       success: true,
-      episodes: mockEpisodes,
+      episodes: episodes,
       season_id: season_id
     });
   } catch (error) {
@@ -99,26 +131,60 @@ exports.getStream = async (req, res) => {
     console.log(`[STREAM] Getting stream for: ${video_url}`);
     console.log(`  Translator: ${translator_id}, Season: ${season_id}, Episode: ${episode_id}`);
 
-    // Placeholder response with mock quality options
-    // In production, integrate with HdRezkaApi or similar service
-    const mockQualities = [
-      {
-        quality: '1080p',
-        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-      },
-      {
-        quality: '720p',
-        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
-      },
-      {
-        quality: '480p',
-        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+    // Initialize HdRezkaApi
+    const rezka = new HdRezkaApi(video_url);
+
+    const type = await rezka.getType();
+
+    // Get stream
+    let stream;
+    if (type instanceof TVSeries) {
+      if (!season_id || !episode_id) {
+        return res.status(400).json({
+          success: false,
+          error: 'Season and episode required for series'
+        });
       }
-    ];
 
-    const mockSubtitles = [];
+      stream = await rezka.getStream(
+        parseInt(season_id),
+        parseInt(episode_id),
+        translator_id ? parseInt(translator_id) : null
+      );
+    } else {
+      stream = await rezka.getStream(
+        null,
+        null,
+        translator_id ? parseInt(translator_id) : null
+      );
+    }
 
-    const qualityField = mockQualities.map(opt =>
+    // Format quality options
+    const qualities = [];
+    for (const [quality, urls] of Object.entries(stream.videos)) {
+      if (urls && urls.length > 0) {
+        qualities.push({
+          quality: quality,
+          url: urls[0]
+        });
+      }
+    }
+
+    // Format subtitles
+    const subtitles = [];
+    if (stream.subtitles && stream.subtitles.subtitles) {
+      for (const [code, subInfo] of Object.entries(stream.subtitles.subtitles)) {
+        subtitles.push({
+          code: code,
+          label: subInfo.title,
+          url: subInfo.link
+        });
+      }
+    }
+
+    console.log(`[SUCCESS] Found ${qualities.length} quality options`);
+
+    const qualityField = qualities.map(opt =>
       `[${opt.quality}]${opt.url}`
     ).join(',');
 
@@ -126,14 +192,15 @@ exports.getStream = async (req, res) => {
       success: true,
       url: qualityField,
       quality: qualityField,
-      qualities: mockQualities,
-      subtitles: mockSubtitles,
+      qualities: qualities,
+      subtitles: subtitles,
       subtitle: '',
       subtitle_lns: '',
       thumbnails: ''
     });
   } catch (error) {
     console.error(`[API ERROR] Getting stream: ${error.message}`);
+    console.error(error.stack);
     res.status(500).json({
       success: false,
       error: error.message

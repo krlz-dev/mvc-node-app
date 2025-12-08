@@ -3,7 +3,8 @@
  * Handles video player and details
  */
 
-const { Video, extractVideoId } = require('../models');
+const { Video } = require('../models');
+const { HdRezkaApi, TVSeries, Movie } = require('../lib/HdRezkaApi');
 
 /**
  * Display video player page
@@ -19,29 +20,65 @@ exports.watch = async (req, res) => {
   try {
     console.log(`[WATCH] Loading video: ${url}`);
 
-    // For this simple version, create a basic video object
-    // In production, integrate with HdRezkaApi or similar to get real data
-    const video = new Video({
-      id: extractVideoId(url) || '1',
-      title: title,
-      url: url,
-      type: 'movie', // Default to movie, can be changed to 'series' for testing
-      thumbnail: '',
-      rating: '7.5',
-      translators: [
-        { id: '1', name: 'Original Audio', is_original: true },
-        { id: '2', name: 'English Dub', is_original: false },
-        { id: '3', name: 'Russian Dub', is_original: false }
-      ],
-      seasons: [
-        { id: '1', number: 'Season 1' },
-        { id: '2', number: 'Season 2' }
-      ],
-      defaultTranslator: '1'
-    });
+    // Initialize HdRezkaApi
+    const rezka = new HdRezkaApi(url);
 
-    // For series demonstration, you can change type to 'series' manually
-    // video.type = 'series';
+    // Fetch metadata
+    const [id, name, thumbnail, rating, type, translators] = await Promise.all([
+      rezka.getId(),
+      rezka.getName(),
+      rezka.getThumbnail(),
+      rezka.getRating(),
+      rezka.getType(),
+      rezka.getTranslators()
+    ]);
+
+    // Build translator list
+    const translatorsList = [];
+    let defaultTranslator = null;
+
+    for (const [transId, transData] of Object.entries(translators)) {
+      const isOriginal = transData.name.toLowerCase().includes('оригинал') ||
+                        transData.name.toLowerCase().includes('original');
+
+      translatorsList.push({
+        id: transId,
+        name: transData.name,
+        is_original: isOriginal
+      });
+
+      // Set default to original if found
+      if (isOriginal && !defaultTranslator) {
+        defaultTranslator = transId;
+      }
+    }
+
+    if (!defaultTranslator && translatorsList.length > 0) {
+      defaultTranslator = translatorsList[0].id;
+    }
+
+    // Get seasons if series
+    let seasons = [];
+    if (type instanceof TVSeries) {
+      const episodesInfo = await rezka.getEpisodesInfo();
+      seasons = episodesInfo.map(s => ({
+        id: String(s.season),
+        number: `Season ${s.season}`
+      }));
+    }
+
+    // Create video object
+    const video = new Video({
+      id: String(id),
+      title: name || title,
+      url: url,
+      type: type instanceof TVSeries ? 'series' : 'movie',
+      thumbnail: thumbnail || '',
+      rating: rating || null,
+      translators: translatorsList,
+      seasons: seasons,
+      defaultTranslator: defaultTranslator
+    });
 
     console.log(`[WATCH] Video loaded: ${video.title} (${video.type})`);
     console.log(`  Translators: ${video.translators.length}`);
@@ -50,6 +87,7 @@ exports.watch = async (req, res) => {
     res.render('video', { video, title: `${video.title} - HD-RZKA` });
   } catch (error) {
     console.error(`[ERROR] Loading video: ${error.message}`);
+    console.error(error.stack);
     res.render('index', { error: `Failed to load video: ${error.message}` });
   }
 };
