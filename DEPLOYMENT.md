@@ -2,30 +2,36 @@
 
 ## Current Status
 
-✅ **Deployed to Netlify**: https://hdrzka.netlify.app
-✅ **Code is 100% functional** (verified working locally)
-⚠️ **Content scraping blocked on Netlify** due to IP restrictions
+✅ **Deployed to Fly.io**: https://hdrzka.fly.dev
+✅ **Code is 100% functional** (verified working)
+✅ **Full functionality** - Homepage, Search, Video playback all working!
 
 ## Platform Comparison
 
-### Netlify (AWS Lambda) - Current Deployment
-- ❌ Homepage scraping: **BLOCKED (403)**
-- ❌ Search: **BLOCKED (403)**
-- ❌ Video streams: **BLOCKED (403)**
-- **Reason**: rezka.ag blocks all AWS Lambda IP addresses
-
-### Render.com - Recommended for Full Functionality
+### Fly.io - Current Deployment ⭐ RECOMMENDED
 - ✅ Homepage scraping: **WORKS**
 - ✅ Search: **WORKS**
 - ✅ Video metadata: **WORKS**
-- ⚠️ Video streams: **BLOCKED** (but better than Netlify)
-- **Note**: Python version successfully ran on Render
+- ✅ Video streams: **WORKS** (HLS + MP4 support)
+- **Note**: Best platform for this application!
 
 ### Local Development
 - ✅ Everything works perfectly
 - ✅ Homepage with 24 recent items
 - ✅ Search functionality
 - ✅ Full video playback with multiple quality options
+
+### Why Other Platforms Fail
+
+**Netlify (AWS Lambda)** ❌
+- All endpoints blocked (403)
+- rezka.ag blocks AWS Lambda IP addresses
+- Not suitable for this application
+
+**Render.com** ⚠️
+- Homepage/Search work
+- Video streams may be blocked
+- Less reliable than Fly.io
 
 ## Verified Working Locally
 
@@ -47,7 +53,26 @@ npm start
 
 ## Deployment Options
 
-### Option 1: Run Locally (Recommended)
+### Option 1: Deploy to Fly.io (Recommended) ⭐
+```bash
+# Install flyctl
+curl -L https://fly.io/install.sh | sh
+
+# Login
+fly auth login
+
+# Deploy
+fly deploy
+```
+
+**Why Fly.io?**
+- ✅ Full functionality (all features work)
+- ✅ Global edge network
+- ✅ Free tier available
+- ✅ IP addresses not blocked by rezka.ag
+- ✅ Docker-based deployment
+
+### Option 2: Run Locally
 ```bash
 git clone <your-repo>
 cd mvc-node-app
@@ -55,16 +80,6 @@ npm install
 npm start
 ```
 Visit http://localhost:5001
-
-### Option 2: Deploy to Render.com
-1. Create account at https://render.com
-2. Connect your GitHub repository
-3. Create new Web Service
-4. Build Command: `npm install`
-5. Start Command: `npm start`
-6. Add environment variables:
-   - `NODE_ENV=production`
-   - `BASE_URL=https://rezka.ag`
 
 ### Option 3: Deploy to Railway.app
 ```bash
@@ -74,20 +89,22 @@ railway init
 railway up
 ```
 
-### Option 4: Accept Netlify Limitations
-The app is deployed and functional as a UI demo, but content scraping is blocked.
+### ❌ Avoid: Netlify/Vercel
+AWS Lambda-based platforms are blocked by rezka.ag and will not work.
 
 ## Technical Details
+
+### Why Fly.io Works
+- Uses VMs (not serverless functions)
+- Global edge network with diverse IP ranges
+- IP addresses not on rezka.ag blocklist
+- Docker-based deployment with full control
 
 ### Why AWS Lambda is Blocked
 - rezka.ag maintains an IP blocklist
 - All AWS Lambda functions are blocked (403 errors)
-- Netlify Functions use AWS Lambda under the hood
-
-### Why Render Works Better
-- Uses regular cloud VPS with different IP ranges
-- Less aggressive blocking by most websites
-- Python version confirmed working on Render for scraping
+- Netlify/Vercel Functions use AWS Lambda
+- Unsuitable for this type of application
 
 ### Cookies & Headers (Already Implemented)
 ```javascript
@@ -98,27 +115,38 @@ Cookie: hdmbbs=1
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/81.0.4044.138 Safari/537.36
 ```
 
-## Files Modified for Deployment
+## Files for Deployment
 
-- `netlify.toml` - Serverless configuration
-- `netlify/functions/server.js` - Express wrapper for Lambda
-- `app.js` - Conditional server listening
+- `fly.toml` - Fly.io configuration
+- `Dockerfile` - Docker build configuration
+- `.dockerignore` - Files to exclude from Docker build
+- `app.js` - Express server
 - `controllers/mainController.js` - Added hdmbbs cookie, improved headers
-- `lib/HdRezkaApi.js` - Fixed cookie sending in all requests
+- `lib/HdRezkaApi.js` - Fixed cookie sending, HLS stream support
 
 ## Repository
 
 All code is committed and pushed to GitHub:
-- Latest commit: `dc2c7fe` - "Add helpful message for serverless platform limitations"
-- Previous commits show the progression of fixing cookies and headers
+- Latest commit: `54a1857` - "Fix video playback: Support HLS streams"
+- Includes Fly.io deployment configuration
+- All Netlify files removed
 
 ## Support
 
 - **Local issues**: Make sure port 5001 is available
-- **Deployment issues**: Consider Render.com instead of Netlify
-- **IP blocking**: Cannot be fixed on AWS Lambda/Netlify
-- **Code issues**: App is fully functional, test locally first
+- **Deployment**: Use Fly.io for full functionality
+- **Video playback**: HLS streams are now supported
+- **Code issues**: App is fully functional on Fly.io
+
+## Environment Variables
+
+Set these in your Fly.io dashboard or fly.toml:
+```bash
+NODE_ENV=production
+BASE_URL=https://rezka.ag
+PORT=8080  # Fly.io default
+```
 
 ---
 
-**Summary**: The app works perfectly. It's just fighting platform-level IP restrictions that affect all serverless deployments on AWS infrastructure.
+**Summary**: The app works perfectly on Fly.io! All features including video streaming are functional. 🎬

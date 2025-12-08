@@ -152,30 +152,42 @@ This Node.js version has the **exact same design and features** as the Python Fl
 - ✅ **Search** with loading states
 - ✅ **Recently added** content on homepage
 
-## Differences from Python Version
+## Deployment
 
-- **No external dependencies**: This version doesn't require HdRezkaApi library or Cloudflare Worker
-- **Mock data**: API endpoints return placeholder/demo data (integrate real APIs as needed)
-- **Standalone**: Pure Node.js implementation without Python dependencies
+### Fly.io (Recommended) ⭐
 
-## Integration Notes
+**Live Demo**: https://hdrzka.fly.dev
 
-The API endpoints (in `controllers/apiController.js`) currently return mock data. To integrate with real video sources:
+This app is production-ready and deployed on Fly.io with full functionality:
+- ✅ Homepage scraping works
+- ✅ Search functionality works
+- ✅ Video metadata loads
+- ✅ **Video playback works** (HLS + MP4 support)
 
-1. Replace mock data in `getEpisodes()`, `getSeasonEpisodes()`, and `getStream()`
-2. Integrate with your preferred video API or scraping solution
-3. Update the quality URLs to point to real video streams
+Deploy your own:
+```bash
+# Install flyctl
+curl -L https://fly.io/install.sh | sh
 
-Example integration points are clearly marked with comments in the code.
+# Login
+fly auth login
 
-## Notes
+# Deploy
+fly deploy
+```
 
-- Clean Node.js MVC implementation
-- No Cloudflare Worker or proxy dependencies
+See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment guide and platform comparison.
+
+## Implementation Notes
+
+- **HdRezkaApi Library**: Rewritten in Node.js from Python version
+- **Full functionality**: Real scraping and video streaming (not mock data)
+- **HLS Support**: Prefers HLS streams over MP4 for better streaming quality
+- **Cookies & Headers**: Properly configured to bypass basic anti-scraping
 - Uses Cheerio for HTML parsing (similar to BeautifulSoup in Python)
 - EJS templating is similar to Jinja2 from Flask
-- Video.js for HLS/MP4 playback
-- All client-side features (recently watched, continue watching) work identically to Python version
+- Video.js for HLS/MP4 playback with quality selection
+- All client-side features work identically to Python version
 
 ## License
 
