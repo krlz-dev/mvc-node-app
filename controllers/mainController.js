@@ -82,10 +82,13 @@ exports.index = async (req, res) => {
     // If the external site blocks us (403), show a clean homepage without error
     if (error.response?.status === 403) {
       console.log('[HOME] External site blocked request (403), showing empty homepage');
+      const isServerless = process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NETLIFY;
       res.render('index', {
         results: [],
         isHomepage: true,
-        info: 'Use the search bar above to find movies and series'
+        info: isServerless
+          ? 'Note: Content scraping is blocked on serverless platforms. For full functionality, run locally with "npm start" or deploy to Render/Railway.'
+          : 'Use the search bar above to find movies and series'
       });
     } else {
       res.render('index', {
