@@ -47,14 +47,16 @@ app.use((req, res) => {
   });
 });
 
-// Start server
-const PORT = config.port;
-const HOST = config.host;
+// Start server (only in non-serverless mode)
+if (require.main === module) {
+  const PORT = config.port;
+  const HOST = config.host;
 
-app.listen(PORT, HOST, () => {
-  console.log(`[SERVER] HDRezka MVC App running on http://${HOST}:${PORT}`);
-  console.log(`[SERVER] Environment: ${config.env}`);
-  console.log(`[SERVER] Base URL: ${config.baseUrl}`);
-});
+  app.listen(PORT, HOST, () => {
+    console.log(`[SERVER] HDRezka MVC App running on http://${HOST}:${PORT}`);
+    console.log(`[SERVER] Environment: ${config.env}`);
+    console.log(`[SERVER] Base URL: ${config.baseUrl}`);
+  });
+}
 
 module.exports = app;
